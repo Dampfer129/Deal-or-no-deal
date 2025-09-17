@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deal or No Deal - Timer Edition</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f2f2f2; text-align: center; }
+  h1 { color: #333; }
+  #spielContainer { display: flex; justify-content: center; margin-top: 20px; }
+  #kofferContainer { display: grid; grid-template-columns: repeat(6, 100px); grid-gap: 10px; }
+  .koffer { width: 100px; height: 150px; background: #ffcc00; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center; font-size: 20px;
+            cursor: pointer; transition: transform 0.2s; }
+  .koffer:hover { transform: scale(1.05); }
+  .offen { background: #66cc66 !important; cursor: default; }
+  #zahlenWerte { margin-left: 20px; text-align: left; }
+  #zahlenWerte div { margin: 5px 0; }
+  #message { margin-top: 20px; font-size: 20px; color: #333; }
+  #bankerOptions { margin-top: 20px; display: none; }
+  #bankerOptions button { padding: 10px 20px; font-size: 16px; margin: 0 10px; }
+  button#resetBtn { margin-top: 20px; padding: 10px 20px; font-size: 16px; }
+</style>
+</head>
+<body>
+
+<h1>Deal or No Deal - Timer Edition</h1>
+<p>Wähle zuerst deinen eigenen Koffer!</p>
+
+<div id="spielContainer">
+  <div id="kofferContainer"></div>
+  <div id="zahlenWerte"></div>
+</div>
+
+<div id="message"></div>
+
+<div id="bankerOptions">
+  <button id="dealBtn">Deal</button>
+  <button id="noDealBtn">No Deal</button>
+</div>
+
+<button id="resetBtn">Neustarten</button>
+
+<script>
+const kofferContainer = document.getElementById('kofferContainer');
+const zahlenWerteDiv = document.getElementById('zahlenWerte');
+const message = document.getElementById('message');
+const bankerOptions = document.getElementById('bankerOptions');
+const dealBtn = document.getElementById('dealBtn');
+const noDealBtn = document.getElementById('noDealBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+const kofferAnzahl = 24;
+const zeitValues = [5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,110,120,130,150]; // Minuten
+
+let kofferValues = [];
+let offen = [];
+let eigenerKoffer = null;
+let rundenKofferOffnen = [5,3,2,1];
+let aktuelleRunde = 0;
+let geoeffnetInRunde = 0;
+let bankerActive = false;
+
+function mischen(array){return array.sort(() => Math.random()-0.5);}
+
+function resetGame(){
+  kofferContainer.innerHTML='';
+  zahlenWerteDiv.innerHTML='';
+  kofferValues = mischen([...zeitValues]);
+  offen = new Array(kofferAnzahl).fill(false);
+  eigenerKoffer = null;
+  aktuelleRunde = 0;
+  geoeffnetInRunde = 0;
+  bankerActive = false;
+  bankerOptions.style.display = 'none';
+  message.textContent = 'Wähle zuerst deinen eigenen Koffer!';
+  
+  // Koffer erstellen
+  for(let i=0;i<kofferAnzahl;i++){
+    const koffer=document.createElement('div');
+    koffer.classList.add('koffer');
+    koffer.textContent=i+1;
+    koffer.addEventListener('click',()=>openKoffer(i,koffer));
+    kofferContainer.appendChild(koffer);
+  }
+  
+  // Zahlenwerte am Rand
+  zeitValues.sort((a,b)=>a-b).forEach(val=>{
+    const valDiv=document.createElement('div');
+    valDiv.textContent=val+' Min';
+    valDiv.id='wert'+val;
+    zahlenWerteDiv.appendChild(valDiv);
+  });
+}
+
+function openKoffer(index, element){
+  if(offen[index] || bankerActive) return;
+  
+  if(eigenerKoffer===null){
+    eigenerKoffer=index;
+    element.style.background='#3399ff';
+    message.textContent='Du hast deinen Koffer gewählt! Öffne jetzt '+rundenKofferOffnen[aktuelleRunde]+' Koffer.';
+    return;
+  }
+  
+  offen[index]=true;
+  element.classList.add('offen');
+  element.textContent=kofferValues[index]+' Min';
+  
+  const valDiv=document.getElementById('wert'+kofferValues[index]);
+  if(valDiv) valDiv.style.textDecoration='line-through';
+  
+  geoeffnetInRunde++;
+  message.textContent='Koffer '+(index+1)+' geöffnet: +' + kofferValues[index] + ' Minuten';
+  
+  if(geoeffnetInRunde>=rundenKofferOffnen[aktuelleRunde]){
+    // Banker aktivieren
+    bankerActive = true;
+    bankerOptions.style.display = 'block';
+    let angebot = berechneBankerAngebot();
+    message.textContent = `Banker-Angebot: Deal für ${angebot} Minuten?`;
+  }
+}
+
+function berechneBankerAngebot(){
+  let sum=0,count=0;
+  for(let i=0;i<kofferAnzahl;i++){
+    if(!offen[i] && i!==eigenerKoffer){
+      sum += kofferValues[i];
+      count++;
+    }
+  }
+  return Math.round(sum/count); // Durchschnitt als Banker-Angebot
+}
+
+dealBtn.addEventListener('click', ()=>{
+  bankerOptions.style.display='none';
+  message.textContent='Deal angenommen! Du gewinnst '+berechneBankerAngebot()+' Minuten!';
+  bankerActive=false;
+});
+
+noDealBtn.addEventListener('click', ()=>{
+  bankerOptions.style.display='none';
+  bankerActive=false;
+  aktuelleRunde++;
+  geoeffnetInRunde=0;
+  if(aktuelleRunde<rundenKofferOffnen.length){
+    message.textContent='No Deal! Öffne '+rundenKofferOffnen[aktuelleRunde]+' Koffer in der nächsten Runde.';
+  }else{
+    message.textContent='Letzte Runde! Dein Koffer enthält '+kofferValues[eigenerKoffer]+' Minuten!';
+    kofferContainer[eigenerKoffer].classList.add('offen');
+    kofferContainer[eigenerKoffer].textContent=kofferValues[eigenerKoffer]+' Min';
+  }
+});
+
+resetBtn.addEventListener('click', resetGame);
+resetGame();
+</script>
+
+</body>
+</html>
